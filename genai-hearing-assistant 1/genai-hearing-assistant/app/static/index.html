@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Hearing assistant</title>
+<style>
+:root{--ink:#1c2430;--soft:#5b6675;--line:#d9dee5;--bg:#f4f6f8;--card:#fff;--main:#1f4e79;--mark:#fff1b8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--main);color:#fff;padding:14px 24px}
+header h1{font-size:20px;margin:0} header p{margin:2px 0 0;font-size:14px}
+main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;padding:20px 24px;max-width:1400px;margin:auto}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:16px}}
+section,aside>div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 10px} h3{font-size:16px;margin:0}
+button{font:inherit;border:0;border-radius:6px;padding:8px 14px;background:var(--main);color:#fff;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7fb2e5}
+input,select,textarea{font:inherit;width:100%;padding:8px;border:1px solid #aab3bf;border-radius:6px;margin:4px 0 10px}
+.case{display:block;width:100%;text-align:left;background:none;color:var(--ink);border:1px solid var(--line);margin-bottom:8px;overflow-wrap:anywhere}
+.case.on{border-color:var(--main);box-shadow:inset 3px 0 var(--main)}
+small,.soft{color:var(--soft);font-size:14px}
+.result{font-size:20px;font-weight:600;margin:0}
+.step{border-top:1px solid var(--line);padding:14px 0}
+.top{display:flex;justify-content:space-between;gap:12px}
+.answer{font-weight:700}
+.warn{background:#fdecea;border-radius:6px;padding:8px 10px}
+.quote{display:block;width:100%;text-align:left;background:var(--bg);color:var(--ink);margin:6px 0}
+#text p{margin:0;padding:5px 8px;border-radius:4px} #text p.hit{background:var(--mark)}
+#text{max-height:520px;overflow:auto}
+</style>
+</head>
+<body>
+<header><h1>Hearing assistant</h1><p id="mode">The AI organises evidence. The judge decides.</p></header>
+<main>
+<aside>
+  <div><h2>Add a transcript</h2>
+    <label for="file">Text file (.txt)</label><input id="file" type="file" accept=".txt">
+    <button id="send">Upload</button><p id="msg" class="soft" role="status"></p></div>
+  <div><h2>Cases</h2><div id="cases"></div></div>
+</aside>
+<div id="view"><section>Upload a transcript or choose a case.</section></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {EVIDENCE_POINTS_TO_DISABLED:"Evidence points to: disabled",
+  EVIDENCE_POINTS_TO_NOT_DISABLED:"Evidence points to: not disabled",
+  MORE_EVIDENCE_NEEDED:"More evidence is needed"};
+const STATUS = {DONE:"Ready",PROCESSING:"Working…",RETRY:"Will try again",FAILED:"Failed"};
+let current = null, shown = "";
+
+// Makes an element. Text is always set as plain text, so a file cannot inject HTML.
+function el(tag, text, cls, parent) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  if (parent) parent.append(e);
+  return e;
+}
+async function call(url, body) {
+  const r = await fetch(url, body && {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Error " + r.status);
+  return data;
+}
+async function refresh() {
+  const data = await call("/api/cases");
+  if (data.local) $("mode").textContent = "LOCAL DEMO: results come from simple word matching, not from a real AI.";
+  $("cases").replaceChildren();
+  if (!data.cases.length) el("p", "No cases yet.", "soft", $("cases"));
+  for (const c of data.cases) {
+    const b = el("button", c.filename.replace("transcripts/", ""), "case" + (c.id === current ? " on" : ""), $("cases"));
+    el("br", "", "", b);
+    const last = c.reviews && c.reviews.at(-1);
+    el("small", last ? "Reviewed: " + last.decision.toLowerCase() : STATUS[c.status], "", b);
+    b.onclick = () => { current = c.id; shown = ""; open(); refresh(); };
+  }
+}
+async function open() {
+  if (!current) return;
+  const id = current, c = await call("/api/cases/" + encodeURIComponent(id));
+  const key = id + c.status + (c.reviews || []).length;
+  if (key === shown || id !== current) return;   // nothing new, so keep what the judge is typing
+  shown = key;
+  const view = $("view"); view.replaceChildren();
+  const head = el("section", "", "", view);
+  if (c.status !== "DONE") {
+    el("p", STATUS[c.status], "result", head);
+    if (c.error) el("p", c.error, "warn", head);
+    return;
+  }
+  el("p", NAMES[c.suggestion], "result", head);
+  el("p", "Decided at step " + c.decided_at + ". This is a suggestion for the judge, not a decision.", "soft", head);
+  el("p", c.summary, "", head);
+  if (c.dropped_facts) el("p", c.dropped_facts + " AI fact(s) were removed because the quote was not in the transcript.", "warn", head);
+
+  const steps = el("section", "", "", view); el("h2", "Step by step", "", steps);
+  const facts = Object.fromEntries(c.facts.map(f => [f.id, f]));
+  for (const s of c.steps) {
+    const box = el("div", "", "step", steps), top = el("div", "", "top", box);
+    el("h3", s.step + ". " + s.title, "", top); el("span", s.answer, "answer", top);
+    el("p", s.question, "soft", box); el("p", s.reasoning, "", box);
+    if (s.warning) el("p", s.warning, "warn", box);
+    for (const f of s.fact_ids.map(i => facts[i])) {
+      const q = el("button", "Line " + f.line + ", " + f.speaker + ": “" + f.quote + "”", "quote", box);
+      q.onclick = () => {
+        document.querySelectorAll("#text .hit").forEach(x => x.classList.remove("hit"));
+        const p = $("line" + f.line); p.classList.add("hit"); p.scrollIntoView({block:"center"});
+      };
+    }
+    for (const r of s.regulations) {
+      const d = el("details", "", "", box); el("summary", r.title + " [" + r.id + "]", "", d);
+      el("p", r.text, "", d);
+      const a = el("a", "Open the official page", "", d); a.href = r.source; a.target = "_blank"; a.rel = "noopener";
+    }
+    if (s.missing_information.length) el("p", "Missing: " + s.missing_information.join("; "), "", box);
+  }
+  const rev = el("section", "", "", view); el("h2", "Judge's review", "", rev);
+  for (const r of c.reviews) el("p", new Date(r.at).toLocaleString() + " · " + r.reviewer + " · " + r.decision.toLowerCase() + ": " + r.note, "", rev);
+  const form = el("form", "", "", rev);
+  const field = (label, tag) => { const l = el("label", label, "", form); return el(tag, "", "", l); };
+  const who = field("Your name", "input"), what = field("What do you do with this suggestion?", "select"), why = field("Your reason", "textarea");
+  for (const [v, t] of [["", "Choose…"], ["ACCEPTED", "Accept"], ["CHANGED", "Change"], ["REJECTED", "Reject"]]) { const o = el("option", t, "", what); o.value = v; }
+  who.required = what.required = why.required = true;
+  el("button", "Save review", "", form); const note = el("p", "", "warn", form); note.hidden = true;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    try { await call("/api/cases/" + encodeURIComponent(id) + "/review", {reviewer:who.value, decision:what.value, note:why.value}); await open(); await refresh(); }
+    catch (err) { note.hidden = false; note.textContent = err.message; }
+  };
+  const t = el("section", "", "", view); el("h2", "Transcript", "", t); const body = el("div", "", "", t); body.id = "text";
+  for (const x of c.lines) { const p = el("p", x.line + ". " + x.speaker + ": " + x.text, "", body); p.id = "line" + x.line; }
+}
+$("send").onclick = async () => {
+  const f = $("file").files[0];
+  if (!f) { $("msg").textContent = "Choose a file first."; return; }
+  try { await call("/api/upload", {filename:f.name, text:await f.text()}); $("msg").textContent = "Uploaded. The case appears in the list when work starts."; setTimeout(tick, 800); }
+  catch (err) { $("msg").textContent = err.message; }
+};
+async function tick() { try { await refresh(); await open(); } catch (err) { $("msg").textContent = err.message; } }
+tick(); setInterval(tick, 5000);
+</script>
+</body>
+</html>

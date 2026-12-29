@@ -1,0 +1,6 @@
+[00:00:04] JUDGE: This is a made-up hearing for software testing. Are you working now?
+[00:00:10] CLAIMANT: Yes. I work full time as an office manager and earn about 4,800 dollars a month before tax.
+[00:00:24] JUDGE: Do you get any special help or reduced duties because of your condition?
+[00:00:31] CLAIMANT: No, I do the normal job, the same as the manager before me.
+[00:00:42] JUDGE: Do you have work costs related to your condition?
+[00:00:49] CLAIMANT: No, none. I was diagnosed with asthma in 2023 and I use an inhaler.

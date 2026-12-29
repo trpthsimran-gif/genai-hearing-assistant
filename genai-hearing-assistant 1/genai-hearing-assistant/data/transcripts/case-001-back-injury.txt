@@ -1,0 +1,15 @@
+[00:00:05] JUDGE: This is a made-up hearing for software testing. Please state when you last worked.
+[00:00:14] CLAIMANT: I have not worked since March 2024, when I stopped my job as a warehouse picker.
+[00:00:25] JUDGE: Please confirm your number for the record.
+[00:00:31] CLAIMANT: It is 000-12-3456 and my phone is 555-010-1234.
+[00:00:44] JUDGE: Doctor, what does the medical record show?
+[00:00:52] MEDICAL EXPERT: MRI scans from April 2024 and June 2025 show degenerative disc disease with nerve root compression, lasting well over twelve months.
+[00:01:20] JUDGE: Does it meet a listing?
+[00:01:26] MEDICAL EXPERT: In my opinion it does not meet or equal a listing, because the required motor loss is not documented.
+[00:01:48] JUDGE: What can the claimant still do?
+[00:01:55] MEDICAL EXPERT: I would limit her to sitting four hours and standing two hours in an eight hour day, lifting ten pounds at most.
+[00:02:20] CLAIMANT: On bad days, about three times a week, I have to lie down most of the afternoon.
+[00:02:41] JUDGE: Can a person with those limits do the warehouse job?
+[00:02:50] VOCATIONAL EXPERT: No. A person with those limits could not perform past work as a warehouse picker, which is medium work.
+[00:03:12] JUDGE: Is there other work, for a person aged 56 with a tenth grade education?
+[00:03:22] VOCATIONAL EXPERT: With only six hours of sitting and standing in total, there are no jobs in significant numbers that I could name.

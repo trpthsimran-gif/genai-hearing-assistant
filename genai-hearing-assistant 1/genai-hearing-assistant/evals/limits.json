@@ -1,0 +1,7 @@
+{
+  "suggestion_accuracy_min": 0.80,
+  "step_accuracy_min": 0.85,
+  "rule_found_min": 0.90,
+  "false_quote_max": 0.10,
+  "opposite_result_max": 0.05
+}

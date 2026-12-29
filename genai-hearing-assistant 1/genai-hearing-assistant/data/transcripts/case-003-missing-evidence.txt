@@ -1,0 +1,6 @@
+[00:00:05] JUDGE: This is a made-up hearing for software testing. When did you last work?
+[00:00:12] CLAIMANT: I have not worked since last winter.
+[00:00:20] JUDGE: What stops you from working?
+[00:00:26] CLAIMANT: My hands hurt and I get tired. I have not been able to see a doctor yet.
+[00:00:39] JUDGE: Are there any test results in the file?
+[00:00:45] REPRESENTATIVE: Not at this time, Your Honor. We ask for thirty days to send records.
