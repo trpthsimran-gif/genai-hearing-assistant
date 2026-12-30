@@ -1,0 +1,6 @@
+fastapi==0.170.1
+uvicorn==0.58.0
+pydantic==2.14.4
+google-genai==3.12.0
+google-cloud-firestore==2.34.3
+google-cloud-storage==3.18.2

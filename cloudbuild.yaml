@@ -1,0 +1,66 @@
+# The CI/CD pipeline. Steps run in order. If one fails, the rest do not run,
+# so code with a failing test is never deployed.
+# Cloud Run services are private by default. Nothing here opens them to the public.
+steps:
+  - id: test
+    name: python:3.13-slim
+    entrypoint: sh
+    args: ["-c", "pip install -q -r requirements-dev.txt && python -m pytest -q"]
+
+  # The exam with the real AI. A low score stops the deploy.
+  - id: evaluate
+    name: python:3.13-slim
+    entrypoint: sh
+    args: ["-c", "pip install -q -r requirements.txt && python -m evals.run_eval --set ${_EVAL_SET}"]
+    env:
+      - PROJECT_ID=${PROJECT_ID}
+      - GEN_MODEL=${_GEN_MODEL}
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}:${SHORT_SHA}", "."]
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_IMAGE}:${SHORT_SHA}"]
+
+  - id: deploy-worker
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - hearing-worker
+      - --image=${_IMAGE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --service-account=hearing-worker@${PROJECT_ID}.iam.gserviceaccount.com
+      - --timeout=600
+      - --memory=512Mi
+      - --concurrency=4
+      - --max-instances=2
+      - --set-env-vars=APP_MODULE=app.worker:app,PROJECT_ID=${PROJECT_ID},BUCKET=${PROJECT_ID}-hearings,GEN_MODEL=${_GEN_MODEL}
+
+  - id: deploy-api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - hearing-api
+      - --image=${_IMAGE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --service-account=hearing-api@${PROJECT_ID}.iam.gserviceaccount.com
+      - --memory=512Mi
+      - --max-instances=2
+      - --set-env-vars=APP_MODULE=app.api:app,PROJECT_ID=${PROJECT_ID},BUCKET=${PROJECT_ID}-hearings,GEN_MODEL=${_GEN_MODEL}
+
+substitutions:
+  _REGION: us-central1
+  _GEN_MODEL: gemini-3.8-flash
+  _EVAL_SET: smoke   # smoke = quick set, all = 40 cases, off = skip
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/hearing-assistant/app
+
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+timeout: 2400s
